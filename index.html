@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Parrot Interface v0.1</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #111; /* 报告建议：深色背景，防眩光 */
+            color: white;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            touch-action: none; /* 禁止浏览器默认的缩放/滚动 */
+        }
+        #game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+        #debug-info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 14px;
+            color: #0f0;
+            pointer-events: none;
+            z-index: 999;
+        }
+    </style>
+</head>
+<body>
+    <div id="debug-info">FPS: <span id="fps">0</span> | Touch: <span id="status">Waiting</span></div>
+    <canvas id="game-canvas"></canvas>
+
+    <script>
+        // --- 配置参数 (基于鹦鹉研究报告) ---
+        const CONFIG = {
+            DEBOUNCE_MS: 300,  // 防抖时间：防止鹦鹉舔一下触发多次
+            DRAG_TOLERANCE: 50, // 容错像素：舌头滑动也算点击
+            TARGET_FPS: 120     // 我们的目标是跑满 iPad Pro
+        };
+
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const fpsDisplay = document.getElementById('fps');
+        const statusDisplay = document.getElementById('status');
+
+        let width, height;
+        let lastTime = 0;
+        let frameCount = 0;
+        let lastFpsTime = 0;
+
+        // 状态变量
+        let backgroundColor = '#111111';
+        let circleColor = '#FF0000'; // 纯红，鹦鹉最敏感的颜色之一
+        let circleRadius = 100; // 这里的单位是像素，需要足够大
+        let lastTouchTime = 0;
+
+        // --- 初始化画布 ---
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            // 响应式调整圆圈大小，保证鹦鹉能看见
+            circleRadius = Math.min(width, height) * 0.15; 
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // --- 核心交互逻辑 (Parrot Input Handler) ---
+        // 关键：我们监听 touchstart，而不是 click
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // 阻止浏览器默认行为（如滚动、缩放）
+            
+            const now = Date.now();
+            // 1. 防抖检测
+            if (now - lastTouchTime < CONFIG.DEBOUNCE_MS) {
+                statusDisplay.innerText = "Ignored (Debounce)";
+                return;
+            }
+
+            const touch = e.touches[0];
+            const x = touch.clientX;
+            const y = touch.clientY;
+
+            // 检测是否点在圆圈里
+            const dx = x - (width / 2);
+            const dy = y - (height / 2);
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < circleRadius + CONFIG.DRAG_TOLERANCE) {
+                // 命中！
+                lastTouchTime = now;
+                handleParrotInteraction();
+            }
+        }, { passive: false });
+
+        function handleParrotInteraction() {
+            statusDisplay.innerText = "LICK DETECTED!";
+            
+            // 视觉反馈：瞬间闪烁
+            backgroundColor = '#333333';
+            circleColor = '#FFFF00'; // 变黄
+
+            // 模拟声音反馈 (Web Audio API 以后加，这里先用视觉)
+            
+            // 200ms 后恢复原状
+            setTimeout(() => {
+                backgroundColor = '#111111';
+                circleColor = '#FF0000';
+            }, 200);
+        }
+
+        // --- 120Hz 渲染循环 ---
+        function loop(timestamp) {
+            // 计算 FPS
+            frameCount++;
+            if (timestamp - lastFpsTime >= 1000) {
+                fpsDisplay.innerText = frameCount;
+                frameCount = 0;
+                lastFpsTime = timestamp;
+            }
+
+            // 绘图
+            ctx.fillStyle = backgroundColor;
+            ctx.fillRect(0, 0, width, height);
+
+            // 画那个大红按钮
+            ctx.beginPath();
+            ctx.arc(width / 2, height / 2, circleRadius, 0, Math.PI * 2);
+            ctx.fillStyle = circleColor;
+            ctx.fill();
+            ctx.lineWidth = 10;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
+
+            // 请求下一帧 (这是跑满 120Hz 的关键)
+            requestAnimationFrame(loop);
+        }
+
+        // 启动循环
+        requestAnimationFrame(loop);
+
+    </script>
+</body>
+</html>
